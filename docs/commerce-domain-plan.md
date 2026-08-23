@@ -21,25 +21,6 @@
 | Report | 신고 (별점/가게/상품/유저) |
 | Category, Image | 분류/이미지 |
 
-> **Wishlist vs Follow**: 찜은 "나중에 다시 보려고 저장"하는 개인 보관 목적이고, 팔로우는 "그 가게의 신상품/소식을 알림으로 받아보기 위한 구독" 목적이다. Notification 도메인이 생기면서 둘의 역할이 명확히 분리된다.
-
-## 2. 미결정 항목 → 결정 완료 (기존)
-
-### 2-1. 별점에 텍스트(리뷰) 포함 여부
-**결정: 포함한다.** `Rating.content`(nullable)로 별점+한줄평을 겸한다. 별도 `Review` 테이블은 만들지 않는다.
-
-### 2-2. 다형 연관 방식
-**결정: `target_type` + `target_id` 방식을 채택한다.** `Wishlist`, `Rating`, `Report` 모두 이 방식으로 Store/Product/User 등을 공통 참조한다.
-
-### 2-3. 점주 인증 필요 여부
-**결정: 필요하다.**
-- `User.role`(USER / OWNER / ADMIN) 추가
-- Store 등록 시 `businessRegistrationNumber` 저장, MVP는 **자동 승인**(`ownerVerified = true`)
-- 이후 실제 서류 심사·관리자 승인으로 확장 가능하게 필드만 미리 준비
-
-### 2-4. Order 도입 시점
-**결정: Phase 5로 앞당긴다.** 다만 Cart를 함께 채택하면서 아래처럼 구조가 바뀐다 (3장 참고).
-
 ## 3. Gap 분석 및 구조 보강 (기존 + Cart 도입에 따른 추가 변경)
 
 | Gap | 문제 | 결정한 보강 내용 |
