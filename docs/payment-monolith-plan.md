@@ -47,18 +47,9 @@ com.kibong.paymentmsa
 └── common            # 예외, 공통 응답, 유틸
 ```
 
-## 2. 핵심 도메인 범위
+## 2. 도메인 범위
 
-| 도메인 | 설명 | 우선순위 |
-|---|---|---|
-| Merchant | 가맹점 정보, API Key | High |
-| PaymentMethod | 결제수단(카드/계좌 등) | High |
-| Payment | 결제 요청/승인/취소/환불 | High |
-| PaymentTransaction | 결제 상태 변경 이력(원장) | High |
-| PG Adapter | PG사 연동 어댑터 (Mock부터 시작) | High |
-| Idempotency | 중복 결제 방지용 키 관리 | Medium |
-| Webhook | PG 콜백 수신/처리 | Medium |
-| Settlement | 정산 | Low (후순위) |
+이 프로젝트가 다루는 결제 도메인의 종류, 각 도메인의 역할·특징, 도메인 간 연관관계는 [docs/domain](./domain/README.md)에 별도로 정리했다 (Merchant, PaymentMethod, Payment, Webhook, Settlement). 이 문서는 그 도메인들을 **어떤 순서(Phase)와 기술 스택으로 구현할지**에 대한 실행 계획만 다룬다.
 
 ## 3. 기술 스택
 
