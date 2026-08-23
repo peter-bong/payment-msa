@@ -7,7 +7,7 @@ plugins {
 
 group = "com.kibong"
 version = "0.0.1-SNAPSHOT"
-description = "payment-monolithic"
+description = "payment-msa"
 
 java {
     toolchain {

@@ -1,1 +1,1 @@
-rootProject.name = "payment-monolithic"
+rootProject.name = "payment-msa"
