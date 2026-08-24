@@ -106,3 +106,6 @@ graph LR
 - **Wishlist / Rating / Image**: `target_type` + `target_id` 다형 연관으로 Store/Product를 공통 참조한다.
 - **Follow → Notification**: 팔로우한 Store에 신상품이 등록되면 Notification이 발송된다.
 - **Rating / Store / Product / User → Report**: 신고 대상은 다형 연관으로 표현된다.
+
+## 공통 도메인 성격
+- 모든 도메인의 ID는 `UUID`를 활용한다.

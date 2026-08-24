@@ -10,6 +10,68 @@
 - `pg_code`, `pg_transaction_id`로 실제 PG사와의 매핑 정보를 보관한다.
 - `PaymentTransaction`은 Payment의 모든 상태 변경을 append-only로 기록하는 이력 테이블이다.
 
+## 테이블 정의
+
+### payments
+
+| 컬럼 | 타입 | 제약조건 | 설명 |
+|---|---|---|---|
+| id | UUID | PK | 기본키 |
+| merchant_id | UUID | NOT NULL, FK → merchants.id | |
+| order_id | UUID | NOT NULL | 커머스 Order 참조. **FK 없음** (도메인 경계 분리 원칙) |
+| amount | BIGINT | NOT NULL | |
+| currency | VARCHAR(3) | NOT NULL, DEFAULT 'KRW' | |
+| status | VARCHAR(20) | NOT NULL, DEFAULT 'READY' | READY / APPROVED / CANCELED / FAILED |
+| pg_code | VARCHAR(20) | | |
+| pg_transaction_id | VARCHAR(100) | | |
+| idempotency_key | VARCHAR(100) | NOT NULL, UNIQUE | 커머스 Order.id를 그대로 사용 |
+| created_at | TIMESTAMP | NOT NULL | |
+| updated_at | TIMESTAMP | NOT NULL | |
+
+- 제약: `uk_payments_idempotency_key` — UNIQUE(idempotency_key)
+- 인덱스: `idx_payments_order_id`, `idx_payments_merchant_id`
+
+### payment_transactions
+
+| 컬럼 | 타입 | 제약조건 | 설명 |
+|---|---|---|---|
+| id | UUID | PK | 기본키 |
+| payment_id | UUID | NOT NULL, FK → payments.id | |
+| status | VARCHAR(20) | NOT NULL | 변경된 상태 |
+| message | VARCHAR(500) | | |
+| created_at | TIMESTAMP | NOT NULL | |
+
+- 인덱스: `idx_payment_transactions_payment_id`
+- append-only (UPDATE/DELETE 하지 않음)
+
+```sql
+CREATE TABLE payments (
+    id UUID PRIMARY KEY,
+    merchant_id UUID NOT NULL REFERENCES merchants(id),
+    order_id UUID NOT NULL,
+    amount BIGINT NOT NULL,
+    currency VARCHAR(3) NOT NULL DEFAULT 'KRW',
+    status VARCHAR(20) NOT NULL DEFAULT 'READY',
+    pg_code VARCHAR(20),
+    pg_transaction_id VARCHAR(100),
+    idempotency_key VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    CONSTRAINT uk_payments_idempotency_key UNIQUE (idempotency_key)
+);
+CREATE INDEX idx_payments_order_id ON payments(order_id);
+CREATE INDEX idx_payments_merchant_id ON payments(merchant_id);
+
+CREATE TABLE payment_transactions (
+    id UUID PRIMARY KEY,
+    payment_id UUID NOT NULL REFERENCES payments(id),
+    status VARCHAR(20) NOT NULL,
+    message VARCHAR(500),
+    created_at TIMESTAMP NOT NULL
+);
+CREATE INDEX idx_payment_transactions_payment_id ON payment_transactions(payment_id);
+```
+
 ## 관련 도메인
 Merchant, PaymentMethod, Webhook, (커머스 측) Order.
 

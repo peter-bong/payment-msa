@@ -58,45 +58,26 @@ com.kibong.paymentmsa
 ## 3. 기술 스택
 
 - **기존 유지**: Spring Boot 4.1.1, Kotlin 2.3.21, Java 25 toolchain, Gradle Kotlin DSL
-- **DB**: PostgreSQL + Spring Data JPA
-- **마이그레이션**: Flyway
+- **DB**: H2 (로컬 개발용, `MODE=PostgreSQL`로 실행해 프로덕션 DB 전환 시 방언 차이를 최소화). 프로덕션 전환 시 PostgreSQL로 교체 예정
+- **쿼리**: Spring Data JPA + [kotlin-jdsl](https://github.com/line/kotlin-jdsl)(`spring-data-jpa-boot4-support`, 3.9.0)로 복잡한 조회를 타입 세이프하게 작성
+- **마이그레이션**: Flyway (`src/main/resources/db/migration`). Hibernate `ddl-auto`는 `validate`로 설정해 Flyway가 만든 스키마와 엔티티 매핑이 일치하는지만 검증한다
+- **PostgreSQL 전환 대비**: 별도 H2/PostgreSQL 마이그레이션 폴더로 나누지 않는다. H2를 `MODE=PostgreSQL`로 실행하고 표준적인 컬럼 타입만 사용해 하나의 `db/migration` 폴더로 양쪽을 그대로 커버한다. 실제 방언 차이가 발생하는 시점에만 Flyway의 vendor별 location 기능을 도입한다
 - **캐시/락**: Redis (멱등성 키, 결제 동시성 락)
 - **검증**: spring-boot-starter-validation
 - **문서화**: springdoc-openapi
-- **테스트**: JUnit5, Testcontainers(PostgreSQL/Redis), MockK
+- **테스트**: JUnit5, Testcontainers(Redis), MockK
 - **관측성**: Spring Actuator, Micrometer
 
 > 실제 연동할 PG사가 정해지지 않았으므로, 초기에는 `PgClient` 인터페이스 + Mock 구현체로 시작하고, 나중에 실제 PG SDK(토스페이먼츠 등)로 교체 가능한 구조로 설계한다.
 
 ## 4. 데이터 모델
 
-### 커머스
+각 테이블의 정확한 컬럼/타입/제약조건과 DDL은 [docs/domain](./domain/README.md)의 도메인별 문서(예: [user.md](./domain/user.md))에 정리했다. 실제로 실행되는 마이그레이션은 `src/main/resources/db/migration/V1__...`부터 순서대로(FK 의존성 순) 적용된다.
 
-- **user**: id, email, password(hash), nickname, role(USER/OWNER/ADMIN), status(ACTIVE/WITHDRAWN/BANNED), email_verified, created_at, updated_at
-- **store**: id, owner_user_id, name, description, business_registration_number, owner_verified, category_id, status(OPEN/CLOSED/SUSPENDED), latitude, longitude, average_rating, rating_count, created_at, updated_at
-- **product**: id, store_id, name, price, description, stock, status(ON_SALE/SOLD_OUT/HIDDEN), average_rating, rating_count, created_at, updated_at
-- **wishlist**: id, user_id, target_type(STORE/PRODUCT), target_id, created_at — unique(user_id, target_type, target_id)
-- **rating**: id, user_id, target_type(STORE/PRODUCT), target_id, score(1~5), content(nullable), created_at, updated_at — unique(user_id, target_type, target_id)
-- **address**: id, user_id, label, recipient_name, phone, address_line, detail_address, is_default, created_at, updated_at
-- **cart_item**: id, user_id, product_id, quantity, created_at, updated_at — unique(user_id, product_id)
-- **order**: id, user_id, store_id, address_id, total_amount, discount_amount, used_point_amount, status(CREATED/PAID/CANCELED), created_at, updated_at
-- **order_item**: id, order_id, product_id, quantity, unit_price, subtotal, created_at
-- **user_point**: user_id(PK/FK), balance, updated_at
-- **point_history**: id, user_id, amount, type(EARN/USE), reason, order_id(nullable), created_at
-- **coupon**: id, name, discount_type(FIXED/PERCENT), discount_value, min_order_amount, valid_from, valid_to, created_at
-- **user_coupon**: id, user_id, coupon_id, status(UNUSED/USED/EXPIRED), used_order_id(nullable), issued_at, used_at
-- **store_follow**: id, user_id, store_id, created_at — unique(user_id, store_id)
-- **notification**: id, user_id, type(ORDER_STATUS/NEW_PRODUCT/PROMOTION), title, content, target_id(nullable), is_read, created_at
-- **notification_setting**: user_id(PK/FK), order_alert, new_product_alert, marketing_alert, updated_at
-- **report**: id, reporter_user_id, target_type(RATING/STORE/PRODUCT/USER), target_id, reason, status(PENDING/RESOLVED/REJECTED), resolved_by(nullable), resolved_at, created_at
-
-### 결제
-
-- **merchant**: id, name, api_key, status, created_at
-- **payment_method**: id, merchant_id, type(CARD/ACCOUNT), detail, created_at
-- **payment**: id, merchant_id, order_id, amount, currency, status(READY/APPROVED/CANCELED/FAILED), pg_code, pg_transaction_id, idempotency_key, created_at, updated_at
-- **payment_transaction**: id, payment_id, status, message, created_at (상태 변경 이력)
-- **webhook_event**: id, pg_code, payload, processed, received_at
+- **커머스**: users → categories → stores → products → images → wishlists → ratings → addresses → cart_items → orders/order_items → user_points/point_histories → coupons/user_coupons → store_follows → notifications/notification_settings → reports
+- **결제**: merchants → payment_methods → payments → payment_transactions → webhook_events → settlements
+- 모든 테이블의 PK는 `UUID`를 사용한다 (프로젝트 전역 규칙).
+- `payments.order_id`는 커머스 `orders.id`를 값으로만 저장하고 FK 제약을 걸지 않는다 (8장 설계 원칙: 도메인 간 JOIN 최소화).
 
 ## 5. API 설계
 

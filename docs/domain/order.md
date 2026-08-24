@@ -10,6 +10,68 @@
 - `order.id`를 Payment 생성 시 `Idempotency-Key`로 사용해 중복 결제를 방지한다.
 - 재고 차감은 Order 생성 시점이 아니라 결제 승인 시점에 일어나므로, Order 자체는 재고를 예약하지 않는다. 동시성 이슈는 Product의 낙관적 락으로 방어한다.
 
+## 테이블 정의
+
+### orders
+
+| 컬럼 | 타입 | 제약조건 | 설명 |
+|---|---|---|---|
+| id | UUID | PK | 기본키. 결제 도메인에 `Idempotency-Key`로 전달됨 |
+| user_id | UUID | NOT NULL, FK → users.id | |
+| store_id | UUID | NOT NULL, FK → stores.id | |
+| address_id | UUID | NOT NULL, FK → addresses.id | |
+| total_amount | BIGINT | NOT NULL | |
+| discount_amount | BIGINT | NOT NULL, DEFAULT 0 | |
+| used_point_amount | BIGINT | NOT NULL, DEFAULT 0 | |
+| status | VARCHAR(20) | NOT NULL, DEFAULT 'CREATED' | CREATED / PAID / CANCELED |
+| created_at | TIMESTAMP | NOT NULL | |
+| updated_at | TIMESTAMP | NOT NULL | |
+
+- 인덱스: `idx_orders_user_id`, `idx_orders_store_id`
+- **결제 도메인과의 경계**: `payments` 테이블은 이 `orders.id`를 값으로만 저장하고 FK 제약은 걸지 않는다 (도메인 간 JOIN 최소화 원칙, 추후 MSA 분리 대비).
+
+### order_items
+
+| 컬럼 | 타입 | 제약조건 | 설명 |
+|---|---|---|---|
+| id | UUID | PK | 기본키 |
+| order_id | UUID | NOT NULL, FK → orders.id | |
+| product_id | UUID | NOT NULL, FK → products.id | |
+| quantity | INTEGER | NOT NULL | |
+| unit_price | BIGINT | NOT NULL | 주문 시점 단가 (스냅샷) |
+| subtotal | BIGINT | NOT NULL | quantity * unit_price |
+| created_at | TIMESTAMP | NOT NULL | |
+
+- 인덱스: `idx_order_items_order_id`
+
+```sql
+CREATE TABLE orders (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id),
+    store_id UUID NOT NULL REFERENCES stores(id),
+    address_id UUID NOT NULL REFERENCES addresses(id),
+    total_amount BIGINT NOT NULL,
+    discount_amount BIGINT NOT NULL DEFAULT 0,
+    used_point_amount BIGINT NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'CREATED',
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL
+);
+CREATE INDEX idx_orders_user_id ON orders(user_id);
+CREATE INDEX idx_orders_store_id ON orders(store_id);
+
+CREATE TABLE order_items (
+    id UUID PRIMARY KEY,
+    order_id UUID NOT NULL REFERENCES orders(id),
+    product_id UUID NOT NULL REFERENCES products(id),
+    quantity INTEGER NOT NULL,
+    unit_price BIGINT NOT NULL,
+    subtotal BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL
+);
+CREATE INDEX idx_order_items_order_id ON order_items(order_id);
+```
+
 ## 관련 도메인
 User, Store, Address, Cart, Point, Coupon, (결제 도메인의) Payment.
 

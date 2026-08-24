@@ -9,6 +9,33 @@
 - 여러 Store의 상품이 한 Cart에 섞여 있을 수 있으므로, 체크아웃 시 **Store 단위로 나눠 여러 Order를 생성**한다.
 - 장바구니를 거치지 않는 "바로구매"(즉시 주문) 흐름과는 별개 경로로 존재하지만, 체크아웃 처리 로직 자체는 공유한다.
 
+## 테이블 정의
+
+### cart_items
+
+| 컬럼 | 타입 | 제약조건 | 설명 |
+|---|---|---|---|
+| id | UUID | PK | 기본키 |
+| user_id | UUID | NOT NULL, FK → users.id | |
+| product_id | UUID | NOT NULL, FK → products.id | |
+| quantity | INTEGER | NOT NULL | 수량 |
+| created_at | TIMESTAMP | NOT NULL | |
+| updated_at | TIMESTAMP | NOT NULL | |
+
+- 제약: `uk_cart_items_user_product` — UNIQUE(user_id, product_id)
+
+```sql
+CREATE TABLE cart_items (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id),
+    product_id UUID NOT NULL REFERENCES products(id),
+    quantity INTEGER NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    CONSTRAINT uk_cart_items_user_product UNIQUE (user_id, product_id)
+);
+```
+
 ## 관련 도메인
 User, Product, Order.
 
